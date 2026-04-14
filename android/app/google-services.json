@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "688171002544",
+    "project_id": "daktari-nyumbani",
+    "storage_bucket": "daktari-nyumbani.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:688171002544:android:80cef9d2ec0a41cfd0a975",
+        "android_client_info": {
+          "package_name": "com.daktarinyumbaniPatient"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA6N5YiYaFm_7uhwY7YRMppknX6BwDS9N0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:688171002544:android:17440f3a89ff7051d0a975",
+        "android_client_info": {
+          "package_name": "com.daktarinyumbaniapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA6N5YiYaFm_7uhwY7YRMppknX6BwDS9N0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:688171002544:android:84a8879ad9e4a5afd0a975",
+        "android_client_info": {
+          "package_name": "com.daktarinyumbaniapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA6N5YiYaFm_7uhwY7YRMppknX6BwDS9N0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
