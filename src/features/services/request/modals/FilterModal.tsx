@@ -8,6 +8,7 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
 } from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import styled from 'styled-components/native';
 import Modal from 'react-native-modal';
 import {RadioButton} from 'react-native-paper';
@@ -25,7 +26,7 @@ import {services} from '../../../../utils/app-services';
 const width = Dimensions.get('window').width;
 const height = Dimensions.get('window').height;
 
-export const ModalView = styled.SafeAreaView`
+export const ModalView = styled(SafeAreaView)`
   flex: 1;
   flex-direction: column;
   justify-content: flex-end;
@@ -34,7 +35,7 @@ export const ModalView = styled.SafeAreaView`
 
 export const Container = styled.View`
   width: ${width}px;
-  height: ${height * 0.65}px;
+  height: ${height * 0.72}px;
   background-color: ${colors.white};
   border-top-left-radius: 8px;
   border-top-right-radius: 8px;
@@ -54,7 +55,6 @@ export const ModalFooter = styled.View`
   height: 80px;
   background-color: ${colors.white};
   padding-vertical: 10px;
-  justify-self: flex-end;
 `;
 
 type SolidIconName = Extract<
@@ -102,7 +102,19 @@ type FilterModalProps = {
   selectSpecialty: (item: SpecialtyItem) => void;
   selectCategory: (item: CategoryItem) => void;
   selectService: (item: ServiceItem | undefined) => void;
-  selectLocation: (location: any) => void;
+  selectLocation: (location: {lat: number; lng: number} | undefined) => void;
+};
+
+const getCategoryKey = (item: CategoryItem, index: number) => {
+  return `${item.id ?? item.key ?? 'category'}-${item.name ?? 'item'}-${index}`;
+};
+
+const getSpecialtyKey = (item: SpecialtyItem, index: number) => {
+  return `${item.id ?? item.name ?? 'specialty'}-${index}`;
+};
+
+const getServicePickerKey = (item: ServiceItem, index: number) => {
+  return `${item.key ?? 'service'}-${item.name ?? 'item'}-${index}`;
 };
 
 const RadioButtonCard = ({
@@ -153,6 +165,7 @@ const IconCard = ({item, onSelectSpecialty}: IconCardProps) => {
         color={colors.primaryBlue}
         size={30}
       />
+
       <TextView color={colors.darkGrey} type="cardTitle" align="center">
         {item.name}
       </TextView>
@@ -201,8 +214,12 @@ function FilterModal({
 
   const handleSelectService = (itemValue: string) => {
     setSelectedService(itemValue);
-    const serviceFind = services.find(x => x.key === itemValue);
-    selectService(serviceFind);
+
+    const serviceFind = services.find(
+      serviceItem => serviceItem.key === itemValue,
+    );
+
+    selectService(serviceFind as ServiceItem | undefined);
   };
 
   return (
@@ -211,14 +228,14 @@ function FilterModal({
         style={styles.modal}
         isVisible={visible}
         swipeDirection="up"
-        useNativeDriver
+        useNativeDriver={false}
         onBackdropPress={cancel}
         hideModalContentWhileAnimating
         scrollTo={handleScrollTo}
         scrollOffset={scrollOffset}
         scrollOffsetMax={100}
         propagateSwipe>
-        <ModalView>
+        <ModalView edges={['bottom']}>
           <Container>
             <ModalHandle />
 
@@ -231,38 +248,42 @@ function FilterModal({
               </TextView>
             </BasicView>
 
+            <BasicView>
+              <Picker
+                style={globalStyles.pickerInput}
+                selectedValue={selectedService}
+                onValueChange={handleSelectService}>
+                <Picker.Item label="-- Select Service --" value="" />
+
+                {services.map((serviceItem, index) => (
+                  <Picker.Item
+                    key={getServicePickerKey(serviceItem as ServiceItem, index)}
+                    label={serviceItem.name}
+                    value={serviceItem.key}
+                  />
+                ))}
+              </Picker>
+            </BasicView>
+
+            <View style={styles.locationSection}>
+              <GooglePlacesInput
+                placeholder="Enter location"
+                setLocation={selectLocation}
+              />
+            </View>
+
             <ScrollView
               ref={scrollViewRef}
               keyboardShouldPersistTaps="handled"
+              nestedScrollEnabled
               onScroll={handleOnScroll}
-              scrollEventThrottle={16}>
-              <BasicView>
-                <Picker
-                  style={globalStyles.pickerInput}
-                  selectedValue={selectedService}
-                  onValueChange={handleSelectService}>
-                  <Picker.Item label="-- Select Service --" value="" />
-                  {services.map(serviceItem => (
-                    <Picker.Item
-                      key={serviceItem.key}
-                      label={serviceItem.name}
-                      value={serviceItem.key}
-                    />
-                  ))}
-                </Picker>
-              </BasicView>
-
-              <BasicView style={globalStyles.marginTop20}>
-                <GooglePlacesInput
-                  placeholder="Enter location"
-                  setLocation={selectLocation}
-                />
-              </BasicView>
-
-              <BasicView style={[globalStyles.marginTop10, styles.categoriesRow]}>
-                {categories.map(categoryItem => (
+              scrollEventThrottle={16}
+              contentContainerStyle={styles.scrollContent}>
+              <BasicView
+                style={[globalStyles.marginTop10, styles.categoriesRow]}>
+                {categories.map((categoryItem, index) => (
                   <RadioButtonCard
-                    key={categoryItem.id ?? categoryItem.key}
+                    key={getCategoryKey(categoryItem, index)}
                     item={categoryItem}
                     selectedCategory={category}
                     onSelectCategory={handleSelectCategory}
@@ -271,21 +292,21 @@ function FilterModal({
               </BasicView>
 
               <BasicView>
-                {specialties.length > 0 && (
+                {specialties.length > 0 ? (
                   <TextView
                     type="semiBold"
                     color={colors.secondaryOrange}
                     fontSize={20}>
                     Select specialty
                   </TextView>
-                )}
+                ) : null}
               </BasicView>
 
               <BasicView
                 style={[globalStyles.marginTop10, styles.specialtiesRow]}>
-                {specialties.map(specialtyItem => (
+                {specialties.map((specialtyItem, index) => (
                   <IconCard
-                    key={specialtyItem.id ?? specialtyItem.name}
+                    key={getSpecialtyKey(specialtyItem, index)}
                     item={specialtyItem}
                     onSelectSpecialty={selectSpecialty}
                   />
@@ -317,11 +338,21 @@ function FilterModal({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    borderWidth: 1,
   },
   modal: {
     margin: 0,
     padding: 0,
+    justifyContent: 'flex-end',
+  },
+  locationSection: {
+    zIndex: 3000,
+    elevation: 3000,
+    paddingHorizontal: 16,
+    marginTop: 20,
+    marginBottom: 10,
+  },
+  scrollContent: {
+    paddingBottom: 24,
   },
   radioButtonItem: {
     borderRadius: 8,
@@ -332,6 +363,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    flexWrap: 'wrap',
   },
   specialtiesRow: {
     flexDirection: 'row',

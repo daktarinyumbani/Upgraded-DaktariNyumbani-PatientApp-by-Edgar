@@ -13,8 +13,6 @@ import FontAwesome5 from '@react-native-vector-icons/fontawesome5';
 import {BasicView} from '../../components/BasicView';
 import {PageContainer} from '../../components/PageContainer';
 import TextView from '../../components/TextView';
-import {globalStyles} from '../../style/global';
-import {colors} from '../../utils/colors';
 import PharmModal, {
   CategoryItem as ModalCategoryItem,
   SpecialtyItem as ModalSpecialtyItem,
@@ -22,7 +20,10 @@ import PharmModal, {
 import {RootState, useAppDispatch} from '../../app/store';
 import {searchNearby, Business} from './pharmSlice';
 
-const DEFAULT_LOCATION = {lat: -6.7924, lng: 39.2083};
+type Location = {
+  lat: number;
+  lng: number;
+};
 
 const categories: ModalCategoryItem[] = [
   {
@@ -49,6 +50,23 @@ const categories: ModalCategoryItem[] = [
   },
 ];
 
+const palette = {
+  background: '#F6FAFF',
+  white: '#FFFFFF',
+  primaryBlue: '#1D4ED8',
+  deepBlue: '#163EAA',
+  lightBlue: '#EAF2FF',
+  softBlue: '#F4F8FF',
+  primaryOrange: '#F97316',
+  softOrange: '#FFF4EC',
+  textDark: '#102A43',
+  textMuted: '#6B7A90',
+  border: '#E6EDF7',
+  divider: '#EDF1F6',
+  successBg: '#ECFDF5',
+  successText: '#10B981',
+};
+
 const PharmInsuarance = ({navigation}: any) => {
   const dispatch = useAppDispatch();
 
@@ -61,12 +79,8 @@ const PharmInsuarance = ({navigation}: any) => {
     {name: string} | ModalSpecialtyItem | null
   >(null);
   const [specialties, setSpecialties] = useState<ModalSpecialtyItem[]>([]);
-  const [location, setLocation] = useState(DEFAULT_LOCATION);
-  const [results, setResults] = useState<Business[]>([]);
-
-  useEffect(() => {
-    setResults(businesses ?? []);
-  }, [businesses]);
+  const [location, setLocation] = useState<Location | undefined>(undefined);
+  const [hasSearched, setHasSearched] = useState(false);
 
   useEffect(() => {
     if (error) {
@@ -75,18 +89,18 @@ const PharmInsuarance = ({navigation}: any) => {
   }, [error]);
 
   useEffect(() => {
-    if (!specialty?.name) {
+    if (!specialty?.name || !location?.lat || !location?.lng) {
+      setHasSearched(false);
       return;
     }
 
-    const lat = location?.lat ?? DEFAULT_LOCATION.lat;
-    const lng = location?.lng ?? DEFAULT_LOCATION.lng;
+    setHasSearched(true);
 
     const timeout = setTimeout(() => {
       dispatch(
         searchNearby({
-          latitude: String(lat),
-          longitude: String(lng),
+          latitude: String(location.lat),
+          longitude: String(location.lng),
           business_type: specialty.name.toLowerCase(),
         }),
       );
@@ -101,12 +115,14 @@ const PharmInsuarance = ({navigation}: any) => {
 
   const selectCategory = useCallback(
     (item: ModalCategoryItem) => {
+      setSpecialties(item.specialties ?? []);
+
       if (item.name === 'Pharmacy/Med facilities') {
-        setSpecialties(item.specialties ?? []);
-      } else {
-        setSpecialty({name: item.name});
-        toggleModal();
+        return;
       }
+
+      setSpecialty({name: item.name});
+      toggleModal();
     },
     [toggleModal],
   );
@@ -119,19 +135,21 @@ const PharmInsuarance = ({navigation}: any) => {
     [toggleModal],
   );
 
-  const selectLocation = useCallback(
-    (selectedLocation: typeof DEFAULT_LOCATION) => {
-      setLocation(selectedLocation);
-    },
-    [],
-  );
+  const selectLocation = useCallback((selectedLocation?: Location) => {
+    setLocation(selectedLocation);
+  }, []);
 
   const resultCountText = useMemo(() => {
-    if (!results?.length) {
+    if (!specialty?.name || !location) {
+      return 'Choose category and location to search nearby';
+    }
+
+    if (!businesses?.length) {
       return 'No places found yet';
     }
-    return `${results.length} result${results.length > 1 ? 's' : ''} found`;
-  }, [results]);
+
+    return `${businesses.length} result${businesses.length > 1 ? 's' : ''} found`;
+  }, [businesses, specialty, location]);
 
   const getBusinessIcon = (type?: string) => {
     const businessType = type?.toLowerCase() ?? '';
@@ -207,13 +225,13 @@ const PharmInsuarance = ({navigation}: any) => {
         onPress={() => navigation.navigate(screen, {shop: item})}>
         <View style={styles.cardTopRow}>
           <View style={styles.avatarCircle}>
-            <TextView type="semiBold" fontSize={18} color={colors.white}>
+            <TextView type="semiBold" fontSize={18} color={palette.white}>
               {getInitials(item.name)}
             </TextView>
           </View>
 
           <View style={styles.cardTextWrap}>
-            <TextView type="semiBold" fontSize={16} color={colors.primaryBlue}>
+            <TextView type="semiBold" fontSize={16} color={palette.primaryBlue}>
               {item.name}
             </TextView>
 
@@ -223,12 +241,12 @@ const PharmInsuarance = ({navigation}: any) => {
                   iconStyle="solid"
                   name={getBusinessIcon(item.business_type)}
                   size={11}
-                  color={colors.secondaryOrange}
+                  color={palette.primaryOrange}
                 />
                 <TextView
                   type="semiBold"
                   fontSize={11}
-                  color={colors.secondaryOrange}
+                  color={palette.primaryOrange}
                   style={styles.badgeText}>
                   {getBusinessLabel(item.business_type)}
                 </TextView>
@@ -236,17 +254,19 @@ const PharmInsuarance = ({navigation}: any) => {
             </View>
           </View>
 
-          <FontAwesome5
-            iconStyle="solid"
-            name="chevron-right"
-            size={14}
-            color={colors.grey}
-          />
+          <View style={styles.chevronWrap}>
+            <FontAwesome5
+              iconStyle="solid"
+              name="chevron-right"
+              size={13}
+              color={palette.textMuted}
+            />
+          </View>
         </View>
 
         <View style={styles.cardDivider} />
 
-        <TextView type="regular" fontSize={13} color={colors.darkGrey}>
+        <TextView type="regular" fontSize={13} color={palette.textMuted}>
           Tap to view details and available services.
         </TextView>
       </TouchableOpacity>
@@ -256,34 +276,47 @@ const PharmInsuarance = ({navigation}: any) => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <PageContainer>
-        <BasicView style={globalStyles.marginTop30}>
-          <TextView type="semiBold" color={colors.primaryBlue} fontSize={24}>
-            Pharmacy / Insurance / Dialysis
-          </TextView>
+        <BasicView style={styles.topSpacing}>
+          <View style={styles.heroCard}>
+            <View style={styles.heroBadge}>
+              <View style={styles.heroBadgeDot} />
+              <TextView
+                type="semiBold"
+                fontSize={12}
+                color={palette.primaryOrange}>
+                Health Services Finder
+              </TextView>
+            </View>
 
-          <TextView
-            type="regular"
-            color={colors.darkGrey}
-            fontSize={14}
-            style={styles.subTitle}>
-            Find nearby medical businesses and service providers
-          </TextView>
+            <TextView type="semiBold" color={palette.white} fontSize={24}>
+              Pharmacy / Insurance / Dialysis
+            </TextView>
+
+            <TextView
+              type="regular"
+              color="#DCE8FF"
+              fontSize={13}
+              style={styles.subTitle}>
+              Find nearby medical businesses and service providers quickly and
+              easily.
+            </TextView>
+          </View>
 
           <BasicView style={styles.filterSection}>
             <TouchableOpacity
               style={styles.filterButton}
               onPress={toggleModal}
-              activeOpacity={0.85}>
+              activeOpacity={0.88}>
               <FontAwesome5
                 iconStyle="solid"
                 name="sliders-h"
-                color={colors.white}
+                color={palette.white}
                 size={14}
               />
               <TextView
                 type="semiBold"
                 fontSize={15}
-                color={colors.white}
+                color={palette.white}
                 style={styles.filterButtonText}>
                 Filter Categories
               </TextView>
@@ -292,70 +325,83 @@ const PharmInsuarance = ({navigation}: any) => {
             <View style={styles.resultsBanner}>
               <View style={styles.resultsBannerRow}>
                 <View style={styles.resultsDot} />
-                <TextView type="semiBold" fontSize={13} color={colors.primaryBlue}>
+                <TextView
+                  type="semiBold"
+                  fontSize={13}
+                  color={palette.primaryBlue}>
                   {resultCountText}
                 </TextView>
               </View>
 
-              {specialty?.name ? (
-                <TextView type="regular" fontSize={13} color={colors.darkGrey}>
-                  Showing results for{' '}
-                  <TextView
-                    type="semiBold"
-                    fontSize={13}
-                    color={colors.secondaryOrange}>
-                    {specialty.name}
-                  </TextView>
+              {!specialty?.name || !location ? (
+                <TextView type="regular" fontSize={13} color={palette.textMuted}>
+                  Select a category and choose a location before searching.
                 </TextView>
               ) : (
-                <TextView type="regular" fontSize={13} color={colors.darkGrey}>
-                  Choose a category to search nearby businesses
-                </TextView>
+                <View style={styles.selectionWrap}>
+                  <TextView type="regular" fontSize={13} color={palette.textMuted}>
+                    Showing results for
+                  </TextView>
+
+                  <View style={styles.selectionBadge}>
+                    <TextView
+                      type="semiBold"
+                      fontSize={12}
+                      color={palette.primaryOrange}>
+                      {specialty.name}
+                    </TextView>
+                  </View>
+                </View>
               )}
             </View>
 
             {loading && (
               <View style={styles.loaderWrap}>
-                <ActivityIndicator size={30} color={colors.secondaryOrange} />
-                <TextView
-                  type="regular"
-                  fontSize={13}
-                  color={colors.darkGrey}
-                  style={styles.loaderText}>
-                  Loading results...
-                </TextView>
+                <View style={styles.loaderCard}>
+                  <ActivityIndicator size={30} color={palette.primaryOrange} />
+                  <TextView
+                    type="regular"
+                    fontSize={13}
+                    color={palette.textMuted}
+                    style={styles.loaderText}>
+                    Loading nearby results...
+                  </TextView>
+                </View>
               </View>
             )}
 
-            {!loading && results.length > 0 && (
-              <FlatList
-                data={results}
-                renderItem={renderListItem}
-                keyExtractor={item => item.id.toString()}
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.listContent}
-              />
+            {!loading && businesses.length > 0 && (
+              <View style={styles.listSection}>
+                <FlatList
+                  data={businesses}
+                  renderItem={renderListItem}
+                  keyExtractor={item => item.id.toString()}
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.listContent}
+                  keyboardShouldPersistTaps="handled"
+                />
+              </View>
             )}
 
-            {!loading && results.length === 0 && (
+            {!loading && hasSearched && businesses.length === 0 && (
               <View style={styles.emptyState}>
                 <View style={styles.emptyIconWrap}>
                   <FontAwesome5
                     iconStyle="solid"
                     name="capsules"
                     size={24}
-                    color={colors.secondaryOrange}
+                    color={palette.primaryOrange}
                   />
                 </View>
 
-                <TextView type="semiBold" fontSize={16} color={colors.primaryBlue}>
+                <TextView type="semiBold" fontSize={16} color={palette.primaryBlue}>
                   No results found
                 </TextView>
 
                 <TextView
                   type="regular"
                   fontSize={13}
-                  color={colors.darkGrey}
+                  color={palette.textMuted}
                   style={styles.emptyText}>
                   Try changing the category or location to see available nearby
                   businesses.
@@ -382,18 +428,49 @@ const PharmInsuarance = ({navigation}: any) => {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#F7F9FC',
+    backgroundColor: palette.background,
+  },
+  topSpacing: {
+    marginTop: 18,
+  },
+  heroCard: {
+    backgroundColor: palette.primaryBlue,
+    borderRadius: 24,
+    paddingVertical: 22,
+    paddingHorizontal: 18,
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  heroBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: palette.softOrange,
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginBottom: 14,
+  },
+  heroBadgeDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: palette.primaryOrange,
+    marginRight: 8,
   },
   subTitle: {
-    marginTop: 6,
+    marginTop: 8,
+    lineHeight: 20,
   },
   filterSection: {
     marginTop: 20,
   },
   filterButton: {
-    backgroundColor: colors.secondaryOrange,
-    borderRadius: 12,
-    paddingVertical: 14,
+    backgroundColor: palette.primaryOrange,
+    borderRadius: 14,
+    paddingVertical: 15,
     paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
@@ -409,43 +486,71 @@ const styles = StyleSheet.create({
   },
   resultsBanner: {
     marginTop: 14,
-    backgroundColor: colors.white,
-    borderRadius: 14,
+    backgroundColor: palette.white,
+    borderRadius: 16,
     paddingVertical: 14,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: '#E7ECF3',
+    borderColor: palette.border,
   },
   resultsBannerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   resultsDot: {
     width: 8,
     height: 8,
     borderRadius: 999,
-    backgroundColor: colors.secondaryOrange,
+    backgroundColor: palette.primaryOrange,
     marginRight: 8,
   },
+  selectionWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+  },
+  selectionBadge: {
+    marginLeft: 8,
+    backgroundColor: palette.softOrange,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
   loaderWrap: {
-    marginTop: 30,
+    marginTop: 24,
+  },
+  loaderCard: {
+    backgroundColor: palette.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: palette.border,
+    paddingVertical: 22,
+    paddingHorizontal: 16,
     alignItems: 'center',
   },
   loaderText: {
     marginTop: 10,
   },
+  listSection: {
+    marginTop: 16,
+    backgroundColor: palette.lightBlue,
+    borderWidth: 1,
+    borderColor: '#D7E7FF',
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingTop: 10,
+  },
   listContent: {
-    paddingTop: 18,
-    paddingBottom: 20,
+    paddingBottom: 16,
   },
   card: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
+    backgroundColor: palette.white,
+    borderRadius: 18,
     padding: 16,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#E7ECF3',
+    borderColor: palette.border,
     shadowColor: '#000',
     shadowOffset: {width: 0, height: 6},
     shadowOpacity: 0.06,
@@ -460,7 +565,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: colors.primaryBlue,
+    backgroundColor: palette.primaryBlue,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -475,7 +580,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF4EC',
+    backgroundColor: palette.softOrange,
     borderRadius: 999,
     paddingVertical: 4,
     paddingHorizontal: 10,
@@ -483,25 +588,33 @@ const styles = StyleSheet.create({
   badgeText: {
     marginLeft: 6,
   },
+  chevronWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: palette.softBlue,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   cardDivider: {
     height: 1,
-    backgroundColor: '#EDF1F6',
+    backgroundColor: palette.divider,
     marginVertical: 14,
   },
   emptyState: {
     marginTop: 24,
-    backgroundColor: colors.white,
-    borderRadius: 16,
+    backgroundColor: palette.white,
+    borderRadius: 18,
     padding: 24,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E7ECF3',
+    borderColor: palette.border,
   },
   emptyIconWrap: {
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: '#FFF4EC',
+    backgroundColor: palette.softOrange,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,

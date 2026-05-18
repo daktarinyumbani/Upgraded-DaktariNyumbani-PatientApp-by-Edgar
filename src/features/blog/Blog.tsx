@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useState, useCallback} from 'react';
 import {
   SafeAreaView,
   View,
@@ -41,10 +41,24 @@ function Blog({navigation}: any) {
   const dispatch = useAppDispatch();
 
   const {loading, posts} = useSelector((state: RootState) => state.blog);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadPosts = useCallback(async () => {
+    await dispatch(getPosts());
+  }, [dispatch]);
 
   useEffect(() => {
-    dispatch(getPosts());
-  }, [dispatch]);
+    loadPosts();
+  }, [loadPosts]);
+
+  const onRefresh = useCallback(async () => {
+    try {
+      setRefreshing(true);
+      await loadPosts();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadPosts]);
 
   const renderBlogPostItem = ({item}: {item: BlogPost}) => {
     const title = truncate(item?.title?.rendered || '', 30);
@@ -95,7 +109,7 @@ function Blog({navigation}: any) {
           </TextView>
         </BasicView>
 
-        {loading ? (
+        {loading && !refreshing ? (
           <BasicView style={globalStyles.marginTop30}>
             <ActivityIndicator size={30} color={colors.secondaryOrange} />
           </BasicView>
@@ -110,6 +124,8 @@ function Blog({navigation}: any) {
           horizontal={false}
           numColumns={2}
           showsVerticalScrollIndicator={false}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
         />
       </PageContainer>
     </SafeAreaView>

@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useState, useCallback} from 'react';
 import {
   SafeAreaView,
   ActivityIndicator,
@@ -24,14 +24,28 @@ type BusinessItem = {
 
 function Businesses({navigation}: any) {
   const dispatch = useAppDispatch();
-
   const {loading, businesses} = useSelector(
     (state: RootState) => state.businesses,
   );
 
-  useEffect(() => {
-    dispatch(getBusinesses());
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadBusinesses = useCallback(async () => {
+    await dispatch(getBusinesses());
   }, [dispatch]);
+
+  useEffect(() => {
+    loadBusinesses();
+  }, [loadBusinesses]);
+
+  const onRefresh = useCallback(async () => {
+    try {
+      setRefreshing(true);
+      await loadBusinesses();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadBusinesses]);
 
   const renderListItem = ({item}: {item: BusinessItem}) => {
     return (
@@ -53,7 +67,7 @@ function Businesses({navigation}: any) {
           </TextView>
         </BasicView>
 
-        {loading ? (
+        {loading && !refreshing ? (
           <BasicView style={globalStyles.marginTop30}>
             <ActivityIndicator size={30} color={colors.secondaryOrange} />
           </BasicView>
@@ -64,8 +78,8 @@ function Businesses({navigation}: any) {
             data={(businesses ?? []) as BusinessItem[]}
             renderItem={renderListItem}
             keyExtractor={item => String(item.id)}
-            onRefresh={() => dispatch(getBusinesses())}
-            refreshing={loading}
+            onRefresh={onRefresh}
+            refreshing={refreshing}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.listContent}
           />

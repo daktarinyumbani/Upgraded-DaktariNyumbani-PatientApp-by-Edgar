@@ -1,10 +1,12 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useState, useCallback} from 'react';
 import {
   SafeAreaView,
   ScrollView,
   View,
   ActivityIndicator,
   StyleSheet,
+  RefreshControl,
+  ToastAndroid,
 } from 'react-native';
 import {FontAwesome5} from '@react-native-vector-icons/fontawesome5';
 import styled from 'styled-components/native';
@@ -27,6 +29,9 @@ import {
   AmbulanceRequestDTO,
 } from './ambulanceSlice';
 
+const AMBULANCE_REQUEST_STACK = 'AmbulanceRequestsStack';
+const AMBULANCE_REQUEST_SCREEN = 'ViewAmbulanceRequest';
+
 const AltPillView = styled.View`
   padding-horizontal: 16px;
   padding-vertical: 5px;
@@ -36,7 +41,7 @@ const AltPillView = styled.View`
   elevation: 4;
 `;
 
-function ViewAmbulance({route}: any) {
+function ViewAmbulance({route, navigation}: any) {
   const {id} = route.params;
   const dispatch = useAppDispatch();
 
@@ -45,19 +50,30 @@ function ViewAmbulance({route}: any) {
   );
 
   const [message, setMessage] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchAmbulance = useCallback(async () => {
+    try {
+      console.log('🚑 Fetching ambulance with ID:', id);
+      const res = await dispatch(getAmbulance({id})).unwrap();
+      console.log('🚑 Ambulance loaded:', res);
+    } catch (err) {
+      console.error('🚑 getAmbulance error:', err);
+    }
+  }, [dispatch, id]);
 
   useEffect(() => {
-    console.log('🚑 Fetching ambulance with ID:', id);
+    fetchAmbulance();
+  }, [fetchAmbulance]);
 
-    dispatch(getAmbulance({id}))
-      .unwrap()
-      .then(res => {
-        console.log('🚑 Ambulance loaded:', res);
-      })
-      .catch(err => {
-        console.error('🚑 getAmbulance error:', err);
-      });
-  }, [dispatch, id]);
+  const onRefresh = useCallback(async () => {
+    try {
+      setRefreshing(true);
+      await fetchAmbulance();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [fetchAmbulance]);
 
   const setDisappearMessage = (msg: string) => {
     setMessage(msg);
@@ -66,7 +82,26 @@ function ViewAmbulance({route}: any) {
     }, 5000);
   };
 
-  const makeRequest = () => {
+  const extractCreatedRequestId = (result: any) => {
+    return (
+      result?.data?.request?.id ??
+      result?.data?.id ??
+      result?.request?.id ??
+      result?.id ??
+      null
+    );
+  };
+
+  const navigateToAmbulanceRequest = (requestId: string | number) => {
+    navigation.navigate(AMBULANCE_REQUEST_STACK, {
+      screen: AMBULANCE_REQUEST_SCREEN,
+      params: {
+        id: requestId,
+      },
+    });
+  };
+
+  const makeRequest = async () => {
     if (!ambulance?.id) {
       setDisappearMessage('Ambulance data not loaded yet.');
       return;
@@ -78,30 +113,46 @@ function ViewAmbulance({route}: any) {
 
     console.log('🚑 Sending ambulance request:', data);
 
-    dispatch(postAmbulanceRequest(data))
-      .unwrap()
-      .then(result => {
-        console.log('🚑 Request response:', result);
+    try {
+      const result = await dispatch(postAmbulanceRequest(data)).unwrap();
+      console.log('🚑 Request response:', result);
 
-        if (result?.status) {
-          setDisappearMessage('Ambulance request sent successfully!');
-        } else {
-          setDisappearMessage('Unable to process request. Try again later.');
-        }
-      })
-      .catch(err => {
-        console.error('🚑 postAmbulanceRequest error:', err);
-        setDisappearMessage('Error making request.');
-      });
+      if (!result?.status) {
+        setDisappearMessage('Unable to process request. Try again later.');
+        return;
+      }
+
+      const createdRequestId = extractCreatedRequestId(result);
+
+      if (!createdRequestId) {
+        setDisappearMessage(
+          'Request was created, but the request ID was not returned.',
+        );
+        return;
+      }
+
+      ToastAndroid.show(
+        'Ambulance request sent successfully!',
+        ToastAndroid.SHORT,
+      );
+
+      navigateToAmbulanceRequest(createdRequestId);
+    } catch (err) {
+      console.error('🚑 postAmbulanceRequest error:', err);
+      setDisappearMessage('Error making request.');
+    }
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled">
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }>
         <PageContainer>
-          {loading && (
+          {loading && !refreshing && (
             <BasicView style={styles.loadingContainer}>
               <ActivityIndicator size={30} color={colors.secondaryOrange} />
             </BasicView>

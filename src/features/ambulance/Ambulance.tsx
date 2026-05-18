@@ -30,6 +30,7 @@ import {globalStyles} from '../../style/global';
 interface Location {
   lat: number;
   lng: number;
+  label?: string;
 }
 
 interface AmbulanceHeaderProps {
@@ -174,22 +175,41 @@ export default function Ambulance({navigation}: any) {
   const [type, setType] = useState<string>('');
   const [location, setLocation] = useState<Location | undefined>(undefined);
   const [hasSearched, setHasSearched] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    if (!type || !location) {
+  const loadAmbulances = useCallback(async () => {
+    if (!type || !location?.lat || !location?.lng) {
+      setHasSearched(false);
       return;
     }
 
     setHasSearched(true);
 
-    dispatch(
+    await dispatch(
       searchAmbulanceNearby({
         latitude: location.lat,
         longitude: location.lng,
         type,
       }),
     );
-  }, [type, location, dispatch]);
+  }, [dispatch, type, location]);
+
+  useEffect(() => {
+    loadAmbulances();
+  }, [loadAmbulances]);
+
+  const onRefresh = useCallback(async () => {
+    if (!type || !location?.lat || !location?.lng) {
+      return;
+    }
+
+    try {
+      setRefreshing(true);
+      await loadAmbulances();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadAmbulances, type, location]);
 
   const selectLocation = useCallback((loc: Location | undefined) => {
     setLocation(loc);
@@ -300,6 +320,8 @@ export default function Ambulance({navigation}: any) {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
           ListHeaderComponent={
             <AmbulanceHeader
               type={type}

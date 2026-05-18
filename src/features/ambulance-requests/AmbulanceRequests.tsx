@@ -76,6 +76,21 @@ const getStatusMeta = (status?: string) => {
   };
 };
 
+const getRequestTimestamp = (item: any) => {
+  return (
+    item?.created_at ||
+    item?.createdAt ||
+    item?.requested_at ||
+    item?.requestedAt ||
+    item?.request_date ||
+    item?.requestDate ||
+    item?.submitted_at ||
+    item?.submittedAt ||
+    item?.date ||
+    null
+  );
+};
+
 type AmbulanceRequestCardProps = {
   item: any;
   index: number;
@@ -90,14 +105,16 @@ const AmbulanceRequestCard = ({
   const companyName = item?.ambulance?.company_name ?? 'Unknown Company';
   const ambulanceType = item?.ambulance?.type ?? 'Standard Ambulance';
   const requestStatus = getStatusMeta(item?.status);
-  const requestDate = item?.date ? dayjs(item.date) : null;
+
+  const requestTimestamp = getRequestTimestamp(item);
+  const requestDate = requestTimestamp ? dayjs(requestTimestamp) : null;
 
   const formattedDate = requestDate?.isValid()
     ? requestDate.format('ddd, MMM D, YYYY')
     : 'Date not set';
 
   const formattedTime = requestDate?.isValid()
-    ? requestDate.format('h:mm A')
+    ? requestDate.format('h:mm:ss A')
     : 'Time not set';
 
   const accentColor = index % 2 === 0 ? BRAND_BLUE : BRAND_ORANGE;
@@ -157,7 +174,7 @@ const AmbulanceRequestCard = ({
       <View style={styles.infoRow}>
         <View style={[styles.infoBox, {backgroundColor: SOFT_BLUE}]}>
           <TextView color={TEXT_MUTED} fontSize={11}>
-            Date
+            Request Date
           </TextView>
           <TextView type="semiBold" color={TEXT_DARK} fontSize={13}>
             {formattedDate}
@@ -166,7 +183,7 @@ const AmbulanceRequestCard = ({
 
         <View style={[styles.infoBox, {backgroundColor: SOFT_ORANGE}]}>
           <TextView color={TEXT_MUTED} fontSize={11}>
-            Time
+            Request Time
           </TextView>
           <TextView type="semiBold" color={TEXT_DARK} fontSize={13}>
             {formattedTime}
@@ -274,9 +291,7 @@ function AmbulanceRequests({navigation}: any) {
         ) : (
           <FlatList
             data={handledRequests}
-            keyExtractor={(item, index) =>
-              String(item?.id ?? item?._id ?? index)
-            }
+            keyExtractor={(item, index) => String(item?.id ?? index)}
             renderItem={renderItem}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.listContent}

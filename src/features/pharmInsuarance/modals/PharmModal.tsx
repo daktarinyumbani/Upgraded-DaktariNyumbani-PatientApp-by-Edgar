@@ -12,6 +12,7 @@ import styled from 'styled-components/native';
 import Modal from 'react-native-modal';
 import {RadioButton} from 'react-native-paper';
 import FontAwesome5 from '@react-native-vector-icons/fontawesome5';
+
 import {colors} from '../../../utils/colors';
 import {BasicView} from '../../../components/BasicView';
 import {globalStyles} from '../../../style/global';
@@ -26,6 +27,12 @@ type SolidIconName = Extract<
   React.ComponentProps<typeof FontAwesome5>,
   {iconStyle: 'solid'}
 >['name'];
+
+type SelectedLocation = {
+  lat: number;
+  lng: number;
+  label: string;
+};
 
 export type SpecialtyItem = {
   id?: string | number;
@@ -53,7 +60,8 @@ type PharmModalProps = {
   cancel: () => void;
   selectSpecialty: (item: SpecialtyItem) => void;
   selectCategory: (item: CategoryItem) => void;
-  selectLocation: (location: any) => void;
+  selectLocation: (location: SelectedLocation | undefined) => void;
+  selectedLocationLabel?: string;
 };
 
 type RadioButtonCardProps = {
@@ -76,7 +84,7 @@ export const ModalView = styled.SafeAreaView`
 
 export const Container = styled.View`
   width: ${width}px;
-  height: ${height * 0.65}px;
+  height: ${height * 0.72}px;
   background-color: ${colors.white};
   border-top-left-radius: 8px;
   border-top-right-radius: 8px;
@@ -162,6 +170,7 @@ function PharmModal({
   selectSpecialty,
   selectCategory,
   selectLocation,
+  selectedLocationLabel,
 }: PharmModalProps) {
   const [category, setCategory] = useState('');
   const scrollViewRef = useRef<ScrollView | null>(null);
@@ -178,9 +187,7 @@ function PharmModal({
     y?: number;
     animated?: boolean;
   }) => {
-    if (scrollViewRef.current) {
-      scrollViewRef.current.scrollTo(params);
-    }
+    scrollViewRef.current?.scrollTo(params);
   };
 
   const handleSelectCategory = (item: CategoryItem) => {
@@ -194,13 +201,13 @@ function PharmModal({
         style={styles.modal}
         isVisible={visible}
         swipeDirection="up"
-        useNativeDriver={true}
+        useNativeDriver={false}
         onBackdropPress={cancel}
-        hideModalContentWhileAnimating={true}
+        hideModalContentWhileAnimating
         scrollTo={handleScrollTo}
         scrollOffset={scrollOffset}
         scrollOffsetMax={100}
-        propagateSwipe={true}>
+        propagateSwipe>
         <ModalView>
           <Container>
             <ModalHandle />
@@ -214,20 +221,21 @@ function PharmModal({
               </TextView>
             </BasicView>
 
+            <View style={styles.locationSection}>
+              <GooglePlacesInput
+                placeholder="Enter location"
+                value={selectedLocationLabel}
+                setLocation={selectLocation}
+              />
+            </View>
+
             <ScrollView
               ref={scrollViewRef}
               keyboardShouldPersistTaps="handled"
+              nestedScrollEnabled
               onScroll={handleOnScroll}
-              scrollEventThrottle={16}>
-              <ScrollView keyboardShouldPersistTaps="handled">
-                <BasicView style={globalStyles.marginTop20}>
-                  <GooglePlacesInput
-                    placeholder="Enter location"
-                    setLocation={selectLocation}
-                  />
-                </BasicView>
-              </ScrollView>
-
+              scrollEventThrottle={16}
+              contentContainerStyle={styles.scrollContent}>
               <BasicView style={[globalStyles.marginTop10, styles.categoriesRow]}>
                 {categories.map((item: CategoryItem) => (
                   <RadioButtonCard
@@ -286,11 +294,21 @@ function PharmModal({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    borderWidth: 1,
   },
   modal: {
     margin: 0,
     padding: 0,
+    justifyContent: 'flex-end',
+  },
+  locationSection: {
+    zIndex: 3000,
+    elevation: 3000,
+    paddingHorizontal: 16,
+    marginTop: 20,
+    marginBottom: 10,
+  },
+  scrollContent: {
+    paddingBottom: 24,
   },
   radioButtonItem: {
     borderRadius: 8,
@@ -301,6 +319,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    flexWrap: 'wrap',
   },
   specialtiesRow: {
     flexDirection: 'row',

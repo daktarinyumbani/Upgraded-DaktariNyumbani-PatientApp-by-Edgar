@@ -14,22 +14,65 @@ interface deleteProduct {
   stockId: number;
 }
 
-export const createProduct = createAsyncThunk(
-  'products/createProduct',
-  async (data: createProduct) => {
-    let header: any = await authHeader();
-    const response = await fetch(
-      `http://localhost:8000/api/v1/products/shop_products/${data.business_id}`,
-      {
-        method: 'POST',
-        headers: header,
-        body: JSON.stringify(data),
+export const createProduct = createAsyncThunk<
+  any,
+  createProduct,
+  {rejectValue: string}
+>('products/createProduct', async (data, {rejectWithValue}) => {
+  try {
+    const header: any = await authHeader();
+
+    const url = `${API_URL}/products/shop_products/${data.business_id}`;
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        ...header,
       },
+      body: JSON.stringify({
+        product_id: Number(data.product_id),
+        business_id: Number(data.business_id),
+        qty: Number(data.qty),
+        buying_price: Number(data.buying_price),
+        selling_price: Number(data.selling_price),
+      }),
+    });
+
+    const text = await response.text();
+
+    let result: any;
+
+    try {
+      result = text ? JSON.parse(text) : {};
+    } catch {
+      result = {
+        status: false,
+        message: text || 'Invalid server response',
+      };
+    }
+
+    if (!response.ok || result?.status === false) {
+      return rejectWithValue(
+        result?.error ||
+          result?.message ||
+          `Request failed with status ${response.status}`,
+      );
+    }
+
+    return result;
+  } catch (error: any) {
+    console.log('createProduct network error:', {
+      url: `${API_URL}/products/shop_products/${data.business_id}`,
+      error,
+    });
+
+    return rejectWithValue(
+      'Network request failed. Please check internet connection, API_URL, SSL, or server availability.',
     );
-    // Expecting API response to have a 'data' property
-    return await response.json();
-  },
-);
+  }
+});
 
 export const getAllProducts = createAsyncThunk(
   'products/getAllProducts',

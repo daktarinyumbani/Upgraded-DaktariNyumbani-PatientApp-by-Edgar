@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useMemo} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   FlatList,
   Pressable,
@@ -56,6 +56,21 @@ const getStatusValue = (item: any) => {
     item?.state ||
     item?.consultation_status ||
     'pending'
+  );
+};
+
+const getRequestTimestamp = (item: any) => {
+  return (
+    item?.created_at ||
+    item?.createdAt ||
+    item?.requested_at ||
+    item?.requestedAt ||
+    item?.request_date ||
+    item?.requestDate ||
+    item?.submitted_at ||
+    item?.submittedAt ||
+    item?.date ||
+    null
   );
 };
 
@@ -118,14 +133,16 @@ const ConsultationCard = ({item, index, onPress}: ConsultationCardProps) => {
   const serviceName = getServiceName(item);
   const reasonText = getReasonText(item);
   const statusMeta = getStatusMeta(getStatusValue(item));
-  const consultationDate = item?.date ? dayjs(item.date) : null;
 
-  const formattedDate = consultationDate?.isValid()
-    ? consultationDate.format('ddd, MMM D, YYYY')
+  const requestTimestamp = getRequestTimestamp(item);
+  const requestDateTime = requestTimestamp ? dayjs(requestTimestamp) : null;
+
+  const formattedRequestDate = requestDateTime?.isValid()
+    ? requestDateTime.format('ddd, MMM D, YYYY')
     : 'Date not set';
 
-  const formattedTime = consultationDate?.isValid()
-    ? consultationDate.format('h:mm A')
+  const formattedRequestTime = requestDateTime?.isValid()
+    ? requestDateTime.format('h:mm:ss A')
     : 'Time not set';
 
   const accentColor = index % 2 === 0 ? BRAND_BLUE : BRAND_ORANGE;
@@ -185,19 +202,19 @@ const ConsultationCard = ({item, index, onPress}: ConsultationCardProps) => {
       <View style={styles.infoRow}>
         <View style={[styles.infoBox, {backgroundColor: SOFT_BLUE}]}>
           <TextView color={TEXT_MUTED} fontSize={11}>
-            Date
+            Request Date
           </TextView>
           <TextView type="semiBold" color={TEXT_DARK} fontSize={13}>
-            {formattedDate}
+            {formattedRequestDate}
           </TextView>
         </View>
 
         <View style={[styles.infoBox, {backgroundColor: SOFT_ORANGE}]}>
           <TextView color={TEXT_MUTED} fontSize={11}>
-            Time
+            Request Time
           </TextView>
           <TextView type="semiBold" color={TEXT_DARK} fontSize={13}>
-            {formattedTime}
+            {formattedRequestTime}
           </TextView>
         </View>
       </View>
@@ -213,12 +230,7 @@ const ConsultationCard = ({item, index, onPress}: ConsultationCardProps) => {
 
       <View style={styles.footerRow}>
         <View style={styles.brandHint}>
-          <View
-            style={[
-              styles.brandDot,
-              {backgroundColor: accentColor},
-            ]}
-          />
+          <View style={[styles.brandDot, {backgroundColor: accentColor}]} />
           <TextView color={TEXT_MUTED} fontSize={12}>
             Open consultation record
           </TextView>
@@ -236,6 +248,7 @@ const ConsultationCard = ({item, index, onPress}: ConsultationCardProps) => {
 
 function Consultations({navigation}: any) {
   const dispatch = useAppDispatch();
+  const [refreshing, setRefreshing] = useState(false);
 
   const serviceRequestsState = useSelector(
     (state: any) => state.serviceRequests,
@@ -249,13 +262,22 @@ function Consultations({navigation}: any) {
     return Array.isArray(requests) ? requests : [];
   }, [serviceRequestsState?.requests]);
 
-  useEffect(() => {
-    dispatch(getRequests());
+  const loadRequests = useCallback(async () => {
+    await dispatch(getRequests());
   }, [dispatch]);
 
-  const onRefresh = useCallback(() => {
-    dispatch(getRequests());
-  }, [dispatch]);
+  useEffect(() => {
+    loadRequests();
+  }, [loadRequests]);
+
+  const onRefresh = useCallback(async () => {
+    try {
+      setRefreshing(true);
+      await loadRequests();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadRequests]);
 
   const renderItem = useCallback(
     ({item, index}: any) => (
@@ -319,7 +341,7 @@ function Consultations({navigation}: any) {
             renderItem={renderItem}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
-            refreshing={loading}
+            refreshing={refreshing}
             onRefresh={onRefresh}
           />
         )}

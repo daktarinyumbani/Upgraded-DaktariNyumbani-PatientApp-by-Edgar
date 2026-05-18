@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useState, useCallback} from 'react';
 import {
   ActivityIndicator,
   SafeAreaView,
@@ -6,6 +6,7 @@ import {
   View,
   useWindowDimensions,
   StyleSheet,
+  RefreshControl,
 } from 'react-native';
 import RenderHTML from 'react-native-render-html';
 import IframeRenderer, {iframeModel} from '@native-html/iframe-plugin';
@@ -35,10 +36,24 @@ function ViewBlog({route}: any) {
   const {width} = useWindowDimensions();
 
   const {loading, post} = useSelector((state: RootState) => state.blog);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadPost = useCallback(async () => {
+    await dispatch(getPost({id}));
+  }, [dispatch, id]);
 
   useEffect(() => {
-    dispatch(getPost({id}));
-  }, [dispatch, id]);
+    loadPost();
+  }, [loadPost]);
+
+  const onRefresh = useCallback(async () => {
+    try {
+      setRefreshing(true);
+      await loadPost();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadPost]);
 
   const blogPicture =
     post?._embedded?.['wp:featuredmedia']?.[0]?.source_url || '';
@@ -48,9 +63,12 @@ function ViewBlog({route}: any) {
       <ScrollView
         horizontal={false}
         contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled">
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }>
         <PageContainer>
-          {loading ? (
+          {loading && !refreshing ? (
             <BasicView style={globalStyles.marginTop30}>
               <ActivityIndicator size={30} color={colors.secondaryOrange} />
             </BasicView>

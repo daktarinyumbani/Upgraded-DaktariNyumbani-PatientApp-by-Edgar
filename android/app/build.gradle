@@ -23,8 +23,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
 
         // MUST be higher than the highest version already in Play Console
-        versionCode 22006
-        versionName "8.2"
+        versionCode 22007
+        versionName "8.3"
     }
 
     signingConfigs {

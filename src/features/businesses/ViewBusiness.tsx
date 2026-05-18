@@ -1,9 +1,10 @@
-import {useEffect} from 'react';
+import React, {useEffect, useState, useCallback} from 'react';
 import {
   SafeAreaView,
   ScrollView,
   ActivityIndicator,
   Linking,
+  RefreshControl,
 } from 'react-native';
 import styled from 'styled-components/native';
 import {useSelector} from 'react-redux';
@@ -53,9 +54,24 @@ function ViewBusiness({route}: any) {
     (state: RootState) => state.businesses,
   );
 
-  useEffect(() => {
-    dispatch(getBusiness({id}));
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadBusiness = useCallback(async () => {
+    await dispatch(getBusiness({id}));
   }, [dispatch, id]);
+
+  useEffect(() => {
+    loadBusiness();
+  }, [loadBusiness]);
+
+  const onRefresh = useCallback(async () => {
+    try {
+      setRefreshing(true);
+      await loadBusiness();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadBusiness]);
 
   const handleGetDirections = () => {
     if (!business?.latitude || !business?.longitude) {
@@ -66,13 +82,16 @@ function ViewBusiness({route}: any) {
   };
 
   return (
-    <SafeAreaView>
+    <SafeAreaView style={{flex: 1}}>
       <ScrollView
         horizontal={false}
         contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled">
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }>
         <PageContainer>
-          {loading && (
+          {loading && !refreshing && (
             <BasicView style={globalStyles.marginTop30}>
               <ActivityIndicator size={30} color={colors.secondaryOrange} />
             </BasicView>

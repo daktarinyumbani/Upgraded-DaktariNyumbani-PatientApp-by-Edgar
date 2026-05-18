@@ -22,7 +22,7 @@ const CardView = styled.TouchableOpacity<{
   align-items: ${({alignItemsValue}) => alignItemsValue};
   justify-content: ${({justifyContentValue}) => justifyContentValue};
   border-radius: ${({borderRadius}) => borderRadius}px;
-  elevation: ${({elevationLevel}) => elevationLevel}px;
+  elevation: ${({elevationLevel}) => elevationLevel};
   padding-top: ${({paddingVerticalSize}) => paddingVerticalSize}px;
   padding-bottom: ${({paddingVerticalSize}) => paddingVerticalSize}px;
   padding-left: ${({paddingHorizontalSize}) => paddingHorizontalSize}px;
@@ -96,6 +96,10 @@ const Card = ({
       style={{
         opacity,
         transform: [{translateX}],
+        shadowColor: '#000',
+        shadowOffset: {width: 0, height: 6},
+        shadowOpacity: 0.06,
+        shadowRadius: 12,
       }}>
       <CardView
         onPress={onPress}

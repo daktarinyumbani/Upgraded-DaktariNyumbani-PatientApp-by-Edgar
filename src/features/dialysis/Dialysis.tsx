@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {
   SafeAreaView,
   ScrollView,
@@ -6,6 +6,7 @@ import {
   Dimensions,
   ActivityIndicator,
   StyleSheet,
+  RefreshControl,
 } from 'react-native';
 import {FontAwesome5} from '@react-native-vector-icons/fontawesome5';
 import Carousel from 'react-native-snap-carousel';
@@ -65,6 +66,18 @@ const Border = styled.View`
 
 const width = Dimensions.get('window').width;
 
+type DialysisAmbulance = {
+  id: string | number;
+  company_name?: string;
+  type?: string;
+  available?: boolean;
+  address?: string;
+  cost?: number;
+  bio?: string;
+  rating?: number | string;
+  reviews?: AmbulanceReview[];
+};
+
 type RatingCardItemProps = {
   item: AmbulanceReview;
 };
@@ -98,16 +111,31 @@ function Dialysis({navigation, route}: any) {
   const {id} = route.params;
   const dispatch = useAppDispatch();
 
-  const {loading, ambulance} = useSelector(
-    (state: RootState) => state.ambulance,
-  );
+  const ambulanceState = useSelector((state: RootState) => state.ambulance);
+  const loading = ambulanceState.loading;
+  const ambulance = ambulanceState.ambulance as DialysisAmbulance | null | undefined;
 
-  const reviews = ambulance?.reviews ?? [];
   const [message, setMessage] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+
+  const reviews: AmbulanceReview[] = ambulance?.reviews ?? [];
+
+  const loadAmbulance = useCallback(async () => {
+    await dispatch(getAmbulance({id}));
+  }, [dispatch, id]);
 
   useEffect(() => {
-    dispatch(getAmbulance({id}));
-  }, [dispatch, id]);
+    loadAmbulance();
+  }, [loadAmbulance]);
+
+  const onRefresh = useCallback(async () => {
+    try {
+      setRefreshing(true);
+      await loadAmbulance();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadAmbulance]);
 
   const setDisappearMessage = (value: string) => {
     setMessage(value);
@@ -152,9 +180,12 @@ function Dialysis({navigation, route}: any) {
       <ScrollView
         horizontal={false}
         contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled">
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }>
         <PageContainer>
-          {loading && (
+          {loading && !refreshing && (
             <BasicView style={globalStyles.marginTop30}>
               <ActivityIndicator size={30} color={colors.secondaryOrange} />
             </BasicView>
@@ -165,7 +196,7 @@ function Dialysis({navigation, route}: any) {
               <ProfileHeaderContainer>
                 <ProfileHeader>
                   <ProfileAvatarContainer>
-                    <Avatar name={ambulance.company_name} dimensions={120} />
+                    <Avatar name={ambulance.company_name ?? 'Dialysis'} dimensions={120} />
                   </ProfileAvatarContainer>
                 </ProfileHeader>
               </ProfileHeaderContainer>
@@ -177,7 +208,7 @@ function Dialysis({navigation, route}: any) {
                       fontSize={26}
                       color={colors.darkGrey}
                       type="tabHeading">
-                      {ambulance.company_name}
+                      {ambulance.company_name ?? 'Dialysis'}
                     </TextView>
 
                     <View style={styles.typeContainer}>
@@ -196,7 +227,7 @@ function Dialysis({navigation, route}: any) {
                           size={13}
                           iconStyle="solid"
                         />{' '}
-                        {ambulance.type}
+                        {ambulance.type ?? 'dialysis'}
                       </TextView>
                     </View>
 
@@ -228,7 +259,7 @@ function Dialysis({navigation, route}: any) {
                           size={11}
                           iconStyle="solid"
                         />{' '}
-                        {ambulance.address}
+                        {ambulance.address ?? 'Address not available'}
                       </TextView>
                     </View>
 
@@ -237,7 +268,7 @@ function Dialysis({navigation, route}: any) {
                         fontSize={12}
                         color={colors.white}
                         type="regular">
-                        {currencyFormatter.format(ambulance.cost)}
+                        {currencyFormatter.format(Number(ambulance.cost ?? 0))}
                       </TextView>
                     </AltPillView>
                   </View>
@@ -260,7 +291,7 @@ function Dialysis({navigation, route}: any) {
                       fontSize={40}
                       color={colors.darkGrey}
                       type="regular">
-                      4.5
+                      {ambulance.rating ?? 4.5}
                     </TextView>
                   </View>
                 </RowView>
@@ -294,7 +325,7 @@ function Dialysis({navigation, route}: any) {
                 </TextView>
 
                 <TextView fontSize={12} color={colors.darkGrey} type="regular">
-                  {ambulance.bio}
+                  {ambulance.bio ?? 'No description available.'}
                 </TextView>
               </BasicView>
 

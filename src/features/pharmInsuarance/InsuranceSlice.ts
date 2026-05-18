@@ -37,4 +37,7 @@ export const createApplication = async (data: ApplicationData) => {
   } catch (error: any) {
     throw new Error(error?.message || 'Failed to create application');
   }
+
+
+
 };

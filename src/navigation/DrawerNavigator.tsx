@@ -24,6 +24,8 @@ import PharmInsuarance from '../features/pharmInsuarance/PharmInsuarance';
 import Account from '../features/account/Account';
 import PharmShop from '../features/pharmInsuarance/PharmShop';
 import CartDetails from '../features/pharmInsuarance/CartDetails';
+import DeliveryInfo from '../features/payments/DeliveryInfo';
+import PaymentScreen from '../features/payments/PaymentScreen';
 
 import {colors} from '../utils/colors';
 
@@ -51,6 +53,8 @@ type PharmInsuaranceStackParamList = {
   PharmInsuarance: undefined;
   PharmShop: {shop: any};
   CartDetails: undefined;
+  DeliveryInfo: undefined;
+  PaymentScreen: {data: any};
 };
 
 type DrawerParamList = {
@@ -203,6 +207,14 @@ const PharmInsuaranceStack = () => {
       <PharmInsuaranceStackNav.Screen
         name="CartDetails"
         component={CartDetails}
+      />
+      <PharmInsuaranceStackNav.Screen
+        name="DeliveryInfo"
+        component={DeliveryInfo}
+      />
+      <PharmInsuaranceStackNav.Screen
+        name="PaymentScreen"
+        component={PaymentScreen}
       />
     </PharmInsuaranceStackNav.Navigator>
   );

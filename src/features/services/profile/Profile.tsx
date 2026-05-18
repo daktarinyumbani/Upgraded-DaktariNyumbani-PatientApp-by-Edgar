@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {
   SafeAreaView,
   ScrollView,
@@ -7,7 +7,8 @@ import {
   ActivityIndicator,
   ToastAndroid,
   StyleSheet,
-FlatList
+  FlatList,
+  RefreshControl,
 } from 'react-native';
 import FontAwesome5 from '@react-native-vector-icons/fontawesome5';
 import styled from 'styled-components/native';
@@ -32,6 +33,8 @@ import {
   postRequest,
   ServiceRequestDTO,
 } from '../../consultations/serviceRequestSlice';
+
+const CONSULTATION_STACK_ROUTE = 'ConsultationsStack';
 
 const ProfileHeaderContainer = styled.View`
   height: 180px;
@@ -91,61 +94,47 @@ const RatingCardItem = ({item}: any) => {
   );
 };
 
-function Profile({route}: any) {
+function Profile({navigation, route}: any) {
   const {id, service} = route.params;
   const dispatch = useAppDispatch();
 
   const [dateTime, setDateTime] = useState('');
   const [isModalVisible, setModalVisible] = useState(false);
   const [message, setMessage] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
 
- const serviceRequestsState = useSelector(
-  (state: RootState) => state.serviceRequests,
-);
-const requestLoading = serviceRequestsState.loadingSingle;
+  const serviceRequestsState = useSelector(
+    (state: RootState) => state.serviceRequests,
+  );
+  const requestLoading = serviceRequestsState.loadingSingle;
 
   const {loading, provider} = useSelector(
     (state: RootState) => state.serviceProviders,
   );
 
-  useEffect(() => {
-    dispatch(getProvider({id}));
+  const providerReviews = Array.isArray(provider?.reviews)
+    ? provider.reviews
+    : [];
+
+  const loadProvider = useCallback(async () => {
+    await dispatch(getProvider({id}));
   }, [dispatch, id]);
 
+  useEffect(() => {
+    loadProvider();
+  }, [loadProvider]);
+
+  const onRefresh = useCallback(async () => {
+    try {
+      setRefreshing(true);
+      await loadProvider();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadProvider]);
+
   const toggleModal = () => {
-    setModalVisible(!isModalVisible);
-  };
-
-  const confirmAppointment = (selectedDateTime: any) => {
-    setDateTime(selectedDateTime);
-    toggleModal();
-
-    const serviceFind: any = provider.services.find(
-      (x: any) => x.key === service.key,
-    );
-
-    const data: ServiceRequestDTO = {
-      service_id: serviceFind?.id,
-      service_provider_id: provider.id,
-      date: selectedDateTime ? selectedDateTime : (new Date() as any),
-    };
-
-    dispatch(postRequest(data))
-      .unwrap()
-      .then(result => {
-        if (result.status) {
-          ToastAndroid.show('Request sent successfully!', ToastAndroid.SHORT);
-        } else {
-          setDisappearMessage(
-            'Unable to process request. Please try again later.',
-          );
-          console.log('dont navigate');
-        }
-      })
-      .catch(rejectedValueOrSerializedError => {
-        console.log('error');
-        console.log(rejectedValueOrSerializedError);
-      });
+    setModalVisible(prev => !prev);
   };
 
   const setDisappearMessage = (text: string) => {
@@ -156,33 +145,81 @@ const requestLoading = serviceRequestsState.loadingSingle;
     }, 5000);
   };
 
-  const makeRequest = () => {
-    const serviceFind: any = provider.services.find(
+  const navigateToConsultation = (result: any) => {
+    const createdRequestId =
+      result?.data?.request?.id ??
+      result?.data?.id ??
+      result?.request?.id ??
+      result?.id;
+
+    if (!createdRequestId) {
+      return false;
+    }
+
+    navigation.navigate(CONSULTATION_STACK_ROUTE, {
+      screen: 'ViewConsultation',
+      params: {id: createdRequestId},
+    });
+
+    return true;
+  };
+
+  const sendRequest = async (selectedDateTime?: any) => {
+    if (!provider || !service) {
+      setDisappearMessage('Provider information is not available.');
+      return;
+    }
+
+    const serviceFind: any = provider?.services?.find(
       (x: any) => x.key === service.key,
     );
 
+    if (!serviceFind?.id || !provider.id) {
+      setDisappearMessage('Unable to process request. Please try again later.');
+      return;
+    }
+
+    const finalDate = selectedDateTime || dateTime || new Date();
+
     const data: ServiceRequestDTO = {
-      service_id: serviceFind?.id,
+      service_id: serviceFind.id,
       service_provider_id: provider.id,
-      date: dateTime ? dateTime : (new Date() as any),
+      date: finalDate as any,
     };
 
-    dispatch(postRequest(data))
-      .unwrap()
-      .then(result => {
-        if (result.status) {
-          ToastAndroid.show('Request sent successfully!', ToastAndroid.SHORT);
-        } else {
+    try {
+      const result = await dispatch(postRequest(data)).unwrap();
+
+      if (result?.status) {
+        ToastAndroid.show('Request sent successfully!', ToastAndroid.SHORT);
+
+        const navigated = navigateToConsultation(result);
+
+        if (!navigated) {
           setDisappearMessage(
-            'Unable to process request. Please try again later.',
+            'Request was created, but the consultation page could not be opened.',
           );
-          console.log('dont navigate');
         }
-      })
-      .catch(rejectedValueOrSerializedError => {
-        console.log('error');
-        console.log(rejectedValueOrSerializedError);
-      });
+      } else {
+        setDisappearMessage(
+          'Unable to process request. Please try again later.',
+        );
+      }
+    } catch (error) {
+      console.log('error');
+      console.log(error);
+      setDisappearMessage('Unable to process request. Please try again later.');
+    }
+  };
+
+  const confirmAppointment = (selectedDateTime: any) => {
+    setDateTime(selectedDateTime);
+    toggleModal();
+    sendRequest(selectedDateTime);
+  };
+
+  const makeRequest = () => {
+    sendRequest();
   };
 
   return (
@@ -190,15 +227,18 @@ const requestLoading = serviceRequestsState.loadingSingle;
       <ScrollView
         horizontal={false}
         contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled">
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }>
         <PageContainer>
-          {loading && (
+          {loading && !refreshing ? (
             <BasicView style={globalStyles.marginTop30}>
               <ActivityIndicator size={30} color={colors.secondaryOrange} />
             </BasicView>
-          )}
+          ) : null}
 
-          {provider && !loading && (
+          {provider && !loading ? (
             <>
               <ProfileHeaderContainer>
                 <ProfileHeader>
@@ -267,7 +307,7 @@ const requestLoading = serviceRequestsState.loadingSingle;
                         fontSize={12}
                         color={colors.white}
                         type="regular">
-                        {currencyFormatter.format(provider?.cost)}
+                        {currencyFormatter.format(provider.cost)}
                       </TextView>
                     </AltPillView>
                   </View>
@@ -290,8 +330,8 @@ const requestLoading = serviceRequestsState.loadingSingle;
                       fontSize={40}
                       color={colors.darkGrey}
                       type="regular">
-                      {provider.reviews.length > 0
-                        ? getAverageRating(provider.reviews)
+                      {providerReviews.length > 0
+                        ? getAverageRating(providerReviews)
                         : 'N/A'}
                     </TextView>
                   </View>
@@ -299,7 +339,7 @@ const requestLoading = serviceRequestsState.loadingSingle;
               </BasicView>
 
               <BasicView>
-                {service && (
+                {service ? (
                   <>
                     {service.key === 'hospital_doctor' ? (
                       <Button
@@ -321,7 +361,7 @@ const requestLoading = serviceRequestsState.loadingSingle;
                       </Button>
                     )}
                   </>
-                )}
+                ) : null}
 
                 <BasicView style={globalStyles.centerView}>
                   <TextView fontSize={12} color={colors.dangerRed}>
@@ -344,7 +384,7 @@ const requestLoading = serviceRequestsState.loadingSingle;
                 </TextView>
               </BasicView>
 
-              {provider.reviews.length > 0 && (
+              {providerReviews.length > 0 ? (
                 <>
                   <Border />
 
@@ -357,23 +397,25 @@ const requestLoading = serviceRequestsState.loadingSingle;
                     </TextView>
 
                     <View>
-  <FlatList
-    data={provider.reviews}
-    keyExtractor={(item, index) =>
-      String(item?.id ?? item?._id ?? `review-${index}`)
-    }
-    horizontal
-    showsHorizontalScrollIndicator={false}
-    contentContainerStyle={styles.ratingListContent}
-    ItemSeparatorComponent={() => <View style={styles.ratingSeparator} />}
-    renderItem={({item}) => <RatingCardItem item={item} />}
-  />
-</View>
+                      <FlatList
+                        data={providerReviews}
+                        keyExtractor={(item, index) =>
+                          String(item?.id ?? item?._id ?? `review-${index}`)
+                        }
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.ratingListContent}
+                        ItemSeparatorComponent={() => (
+                          <View style={styles.ratingSeparator} />
+                        )}
+                        renderItem={({item}) => <RatingCardItem item={item} />}
+                      />
+                    </View>
                   </BasicView>
                 </>
-              )}
+              ) : null}
             </>
-          )}
+          ) : null}
         </PageContainer>
       </ScrollView>
 
@@ -423,4 +465,5 @@ const styles = StyleSheet.create({
     width: 12,
   },
 });
+
 export default Profile;

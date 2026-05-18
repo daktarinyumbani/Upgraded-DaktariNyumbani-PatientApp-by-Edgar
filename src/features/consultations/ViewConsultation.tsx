@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {
   SafeAreaView,
   ScrollView,
@@ -8,6 +8,7 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
+  RefreshControl,
 } from 'react-native';
 import {FontAwesome5} from '@react-native-vector-icons/fontawesome5';
 import styled from 'styled-components/native';
@@ -78,14 +79,28 @@ function ViewConsultation({route}: Props) {
 
   const [isModalVisible, setModalVisible] = useState(false);
   const [isPaymentsModalVisible, setPaymentsModalVisible] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const serviceProvider = request?.service_provider;
   const service = request?.service;
   const review = request?.review;
 
-  useEffect(() => {
-    dispatch(getRequest(requestId));
+  const loadRequest = useCallback(async () => {
+    await dispatch(getRequest(requestId));
   }, [dispatch, requestId]);
+
+  useEffect(() => {
+    loadRequest();
+  }, [loadRequest]);
+
+  const onRefresh = useCallback(async () => {
+    try {
+      setRefreshing(true);
+      await loadRequest();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadRequest]);
 
   const postReview = ({comment, rating}: ReviewPayload) => {
     setModalVisible(false);
@@ -100,7 +115,7 @@ function ViewConsultation({route}: Props) {
       .unwrap()
       .then(result => {
         if (result.status) {
-          dispatch(getRequest(requestId));
+          loadRequest();
         }
       })
       .catch(err => {
@@ -122,9 +137,12 @@ function ViewConsultation({route}: Props) {
       <ScrollView
         horizontal={false}
         contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled">
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }>
         <PageContainer>
-          {loadingSingle && (
+          {loadingSingle && !refreshing && (
             <BasicView style={globalStyles.marginTop30}>
               <ActivityIndicator size={30} color={colors.secondaryOrange} />
             </BasicView>
